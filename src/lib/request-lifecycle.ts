@@ -89,13 +89,37 @@ function decodeErrorCode(code: number | null, phase: string) {
     return "Unknown inbox error";
   }
 
-  if (code === 2) {
+  if (code === 1) {
     return phase === "Return-leg execution"
-      ? "Response execution reverted"
-      : "Remote execution reverted";
+      ? "Response execution failed"
+      : "Execution failed";
+  }
+
+  if (code === 2) {
+    return "Encode failed";
   }
 
   return `Inbox error code ${code}`;
+}
+
+function classifyErrorPhase(
+  errorCode: number | null,
+  segment: LifecycleSegment | null,
+  fallback: string,
+) {
+  if (errorCode === 1) {
+    return "Remote execution";
+  }
+
+  if (errorCode === 2) {
+    return "Encoding / calldata preparation";
+  }
+
+  if (segment?.feeExecution === null) {
+    return fallback;
+  }
+
+  return "Remote execution";
 }
 
 function decodeErrorData(raw: string): DecodedErrorPayload {
@@ -168,7 +192,7 @@ function decodeErrorData(raw: string): DecodedErrorPayload {
   }
 
   return {
-    description: `Raw error payload: ${truncateMiddle(normalized, 18, 12)}`,
+    description: `Non-standard runtime payload: ${truncateMiddle(normalized, 18, 12)}`,
     selector: normalized.length >= 10 ? selector : null,
     details: [],
   };
@@ -399,12 +423,13 @@ export async function loadRequestLifecycle(
   const errors = [
     requestSegment?.errorReceived
       ? (() => {
-          const phase =
-            requestSegment.feeExecution === null
-              ? "Validation / calldata preparation"
-              : "Remote execution";
           const raw = String(getParam(requestSegment.errorReceived, "errorMessage") ?? "0x");
           const code = safeNumber(getParam(requestSegment.errorReceived, "errorCode") as string);
+          const phase = classifyErrorPhase(
+            code,
+            requestSegment,
+            "Validation / calldata preparation",
+          );
           const decoded = decodeErrorData(raw);
 
           return {
@@ -439,6 +464,9 @@ export async function loadRequestLifecycle(
         })()
       : null,
   ].filter((error): error is NonNullable<typeof error> => error !== null);
+  const currentRequestError =
+    errors.find((entry) => entry.requestId.toLowerCase() === request.requestId.toLowerCase()) ??
+    null;
 
   const validationLabel =
     request.methodSelector === "0x00000000"
@@ -537,18 +565,22 @@ export async function loadRequestLifecycle(
       txHash: receivedLog?.transactionHash ?? null,
       requestId: request.requestId,
       note:
-        requestSegment?.errorReceived && requestSegment.feeExecution === null
-          ? "Execution aborted before the subcall completed."
-          : requestSegment?.errorReceived
-            ? "The remote call reverted and the inbox recorded an error."
-            : requestSegment?.feeExecution
-              ? "The target inbox executed the request and settled execution gas."
-              : "No execution settlement event was found yet.",
+        requestSegment?.errorReceived
+          ? currentRequestError?.code === 2
+            ? "The inbox reported an encode failure before the remote call could be executed."
+            : currentRequestError?.code === 1
+              ? "The remote call failed and the inbox recorded an execution error."
+              : requestSegment.feeExecution === null
+                ? "Execution aborted before the subcall completed."
+                : "The remote call reverted and the inbox recorded an error."
+          : requestSegment?.feeExecution
+            ? "The target inbox executed the request and settled execution gas."
+            : "No execution settlement event was found yet.",
       details: [
         `Gas used: ${remoteGasUsed === null ? "n/a" : remoteGasUsed.toLocaleString("en-US")}`,
         `App logs captured: ${requestSegment?.appLogs.length ?? 0}`,
         requestSegment?.errorReceived
-          ? `Error code: ${errors[0]?.code ?? "n/a"} (${errors[0]?.codeLabel ?? "Unknown"})`
+          ? `Error code: ${currentRequestError?.code ?? "n/a"} (${currentRequestError?.codeLabel ?? "Unknown"})`
           : "Error code: none",
         parentRequest
           ? `Callback selector from source request: ${parentRequest.callbackSelector}`
