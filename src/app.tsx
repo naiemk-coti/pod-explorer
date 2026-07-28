@@ -1593,7 +1593,8 @@ function RequestPage({
         <article className="panel summary-card">
           <span className="eyebrow">Packed Request ID</span>
           <strong>
-            {packChainLabel(decoded.chainId)} · nonce {formatNumber(decoded.nonce)}
+            {packChainLabel(decoded.sourceChainId)} → {packChainLabel(decoded.targetChainId)} ·
+            nonce {formatNumber(decoded.nonce)}
           </strong>
           <span className="muted-text">{formatDateTime(request.timestamp)}</span>
         </article>

@@ -1,4 +1,5 @@
 import { chainById, chainConfigs } from "../config/explorer";
+import { EVENT_TOPICS } from "./event-topics";
 import {
   hexToNumber,
   normalizeHex,
@@ -18,6 +19,8 @@ import type {
   TransactionLog,
 } from "../types/explorer";
 
+export { EVENT_TOPICS };
+
 type CacheEntry<T> = {
   cachedAt: number;
   promise: Promise<T>;
@@ -26,27 +29,6 @@ type CacheEntry<T> = {
 const txCache = new Map<string, CacheEntry<TransactionDetail>>();
 const txLogCache = new Map<string, CacheEntry<TransactionLog[]>>();
 const requestStateCache = new Map<string, CacheEntry<NormalizedRequest | null>>();
-
-export const EVENT_TOPICS = {
-  messageSent:
-    "0x1f7915a5c7a426fe4b782487cd1c9f493c24108132d2bc123062cbb22a9d8063",
-  messageReceived:
-    "0x8640cc4eb5cb8fe1cef18587479d948bda9aadb5430414cc590c148389107161",
-  responseReceived:
-    "0x2e58a9a9da8f950879e524a06e33834a54fee2efe5378327cfbafde627023a76",
-  raiseReceived:
-    "0x4f1c56425c1d76315d766fe8a683810da5c4724053f79a5f5d0bb11442df3418",
-  incomingResponseReceived:
-    "0x118867117cb9a056a7c657d6ed6909420b7731483aefdf3d93eabf192d42c889",
-  errorReceived:
-    "0x29ff7f1fd2f2d9fb80e799277cfd717bb1e8517f7b97cb5dec3a2986450cfc12",
-  feeExecutionSettled:
-    "0xd07b914766ee18e6b7d815e14c64d41af98562862324bdf1d2427a15928791f8",
-  validateCiphertextStart:
-    "0xe87280f881e13be09165a6d19de01358993fdadcbba1f7ce7fd7db8de23a233d",
-  validateCiphertextSuccess:
-    "0x9bbb0b110439a6673356ba43f12e4a33d486e53db05beb8ad4aaa3e45a3cd694",
-} as const;
 
 const REQUESTS_GETTER_SELECTOR = "0x9d866985";
 
@@ -948,8 +930,8 @@ export async function resolveRequestById(requestId: string) {
     pickKnownChainId(
       receivedMatches.creation?.sourceChainId,
       receivedMatches.mined?.sourceChainId,
-      unpackedRequestId.chainId,
-    ) ?? unpackedRequestId.chainId;
+      unpackedRequestId.sourceChainId,
+    ) ?? unpackedRequestId.sourceChainId;
   const sourceChain = chainById.get(sourceChainId) ?? null;
 
   const [storedRequest, sentRequest] = await Promise.all([

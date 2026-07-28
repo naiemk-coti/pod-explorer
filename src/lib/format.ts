@@ -1,4 +1,7 @@
 import { chainById } from "../config/explorer";
+import { unpackRequestId } from "./request-id";
+
+export { unpackRequestId };
 
 export function cn(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
@@ -93,17 +96,6 @@ export function normalizeHex(value: string) {
 
 export function padTopicValue(value: string) {
   return `0x${value.replace(/^0x/, "").padStart(64, "0")}`;
-}
-
-export function unpackRequestId(requestId: string) {
-  const padded = requestId.replace(/^0x/, "").padStart(64, "0");
-  const source = padded.slice(0, 32);
-  const nonce = padded.slice(32);
-
-  return {
-    chainId: Number(BigInt(`0x${source}`)),
-    nonce: Number(BigInt(`0x${nonce}`)),
-  };
 }
 
 export async function copyToClipboard(value: string) {

@@ -1,4 +1,4 @@
-export type ChainSlug = "coti-testnet" | "sepolia";
+export type ChainSlug = "coti-testnet" | "sepolia" | "fuji";
 
 export type ChainConfig = {
   id: number;
@@ -13,7 +13,7 @@ export type ChainConfig = {
   rpcUrl: string;
   lookbackLogs: number;
   accent: string;
-  brand: "coti" | "ethereum";
+  brand: "coti" | "ethereum" | "avalanche";
 };
 
 export type LegacyLog = {
